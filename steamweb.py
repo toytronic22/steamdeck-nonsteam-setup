@@ -115,6 +115,20 @@ def store_item(appid):
     return items[0] if items else {}
 
 
+def layout_subscriptions(ids):
+    if not ids:
+        return {}
+    form = {"itemcount": len(ids)}
+    form.update({f"publishedfileids[{i}]": pid for i, pid in enumerate(ids)})
+    try:
+        data = get_json("https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/",
+                        data=urllib.parse.urlencode(form).encode(), retries=1)
+        files = data["response"]["publishedfiledetails"]
+    except Exception:
+        return {}
+    return {f["publishedfileid"]: int(f["lifetime_subscriptions"]) for f in files if "lifetime_subscriptions" in f}
+
+
 def controller_support(item):
     ids = set((item.get("categories") or {}).get("controller_categoryids") or [])
     if FULL_CONTROLLER in ids:

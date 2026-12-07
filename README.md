@@ -120,10 +120,12 @@ once a month. Offline, the old copy is used.
 
 ## How the layout is chosen
 
-1. The developer's official layout from Steam, if there is one.
+1. The developer's official layout from Steam, if there is one. A plain Steam template marked as official (for
+   example «Keyboard (WASD) and Mouse») does not count here.
 2. Full controller support — the «Gamepad» template.
 3. Otherwise — the most popular community layout for the original (Steam downloads it itself).
-4. No community layouts: partial support — «Gamepad», none — the gamepad template with high-precision joystick.
+4. No community layouts: the template the developer marked as official; without one, partial support — «Gamepad»,
+   none — the gamepad template with high-precision joystick.
 
 If a shortcut with this name already has a layout (you set one yourself), it is left alone.
 
