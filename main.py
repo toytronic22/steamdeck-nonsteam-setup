@@ -95,7 +95,8 @@ async (appid, index, type, game) => {
     if (i > 4 && !s.BConfigurationQueryInFlight) break;
   }
   const pick = x => ({title: loc(x.Title), url: x.URL, playtime: Number(x.playtime || 0),
-                      official: !!x.bOfficial, recommended: !!x.bRecommended});
+                      official: !!x.bOfficial, recommended: !!x.bRecommended,
+                      id: String(x.publishedFileID || ""), deck: x.nControllerType === type});
   return {official: (s.GetOfficialConfigsForApp(appid, type) || []).map(pick),
           workshop: (s.GetWorkshopConfigsForApp(appid, type) || []).map(pick)};
 }
@@ -400,16 +401,30 @@ def compat_tool_in_config(appid):
     return m.group(1) if m else None
 
 
+def with_subscriptions(layouts):
+    workshop = layouts.get("workshop") or []
+    subs = steamweb.layout_subscriptions([c["id"] for c in workshop if c.get("id") and c["id"] != "0"])
+    return dict(layouts, workshop=[dict(c, subs=subs.get(c.get("id"), 0)) for c in workshop])
+
+
 def choose_layout(layouts, support):
     official = layouts.get("official") or []
-    if official:
-        best = next((c for c in official if c["recommended"]), official[0])
+    own = [c for c in official if not c["url"].startswith("template://")]
+    if own:
+        best = next((c for c in own if c["recommended"]), own[0])
         return best["url"], best["title"], "официальная от разработчика"
     if support == "full":
         return TEMPLATE_GAMEPAD[0], TEMPLATE_GAMEPAD[1], "игра полностью поддерживает геймпад"
-    workshop = sorted(layouts.get("workshop") or [], key=lambda c: -c["playtime"])
+    workshop = layouts.get("workshop") or []
+    deck = sorted((c for c in workshop if c.get("deck") and c.get("subs")), key=lambda c: -c["subs"])
+    if deck:
+        return deck[0]["url"], deck[0]["title"], "самая популярная у сообщества для Steam Deck"
+    workshop = sorted(workshop, key=lambda c: (-(c.get("subs") or 0), -c["playtime"]))
     if workshop:
         return workshop[0]["url"], workshop[0]["title"], "самая популярная у сообщества"
+    if official:
+        best = next((c for c in official if c["recommended"]), official[0])
+        return best["url"], best["title"], "шаблон Steam, выбранный разработчиком"
     if support == "partial":
         return TEMPLATE_GAMEPAD[0], TEMPLATE_GAMEPAD[1], "частичная поддержка геймпада, своих раскладок нет"
     return TEMPLATE_GAMEPAD_MOUSE[0], TEMPLATE_GAMEPAD_MOUSE[1], "геймпад не поддерживается, своих раскладок нет"
@@ -606,7 +621,7 @@ class Runner:
         if has_layout(self.config_files, name):
             return "уже своя, не трогал"
         layouts = self.cdp.call(QUERY_LAYOUTS_JS, orig, self.ctrl_index, DECK_CONTROLLER_TYPE, game_name) or {}
-        url, title, why = choose_layout(layouts, support)
+        url, title, why = choose_layout(with_subscriptions(layouts), support)
         self.cdp.call("(a, i, u) => window.__nonsteamStore.SetActiveConfigForApp(a, i, u, false)",
                       appid, self.ctrl_index, url)
         for _ in range(10):
